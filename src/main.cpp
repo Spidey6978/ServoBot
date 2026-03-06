@@ -1,42 +1,121 @@
 #include <Arduino.h>
 #include "BluetoothSerial.h"
 
-// Check if Bluetooth is properly enabled in the board config (sanity check)
-#if !defined(CONFIG_BT_ENABLED) || !defined(CONFIG_BLUEDROID_ENABLED)
-#error Bluetooth is not enabled! Please run `make menuconfig` to and enable it
-#endif
-
 BluetoothSerial SerialBT;
+
+// --- PIN DEFINITIONS ---
 const int ONBOARD_LED = 2;
+
+// Left Motor (Motor A)
+const int ENA = 14; 
+const int IN1 = 27; 
+const int IN2 = 26; 
+
+// Right Motor (Motor B)
+const int IN3 = 25; 
+const int IN4 = 33; 
+const int ENB = 32; 
+
+// Motor Speed (0 to 255)
+const int SPEED = 200; 
+const int TURN_SPEED = 180;
+
+// Function Declarations
+void moveForward();
+void moveBackward();
+void turnLeft();
+void turnRight();
+void stopMotors();
 
 void setup() {
   Serial.begin(115200);
-  pinMode(ONBOARD_LED, OUTPUT);
-  
-  // Start Bluetooth with the device name you will see on your phone
   SerialBT.begin("ServoBot_BT"); 
   
+  // Set all motor control pins to outputs
+  pinMode(ONBOARD_LED, OUTPUT);
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  pinMode(ENB, OUTPUT);
+
+  // Ensure motors are stopped on boot
+  stopMotors();
+
   delay(1000);
-  Serial.println("\n--- Bluetooth Receiver Test ---");
-  Serial.println("1. Turn on Bluetooth on your phone.");
-  Serial.println("2. Pair with the device named 'ServoBot_BT'.");
-  Serial.println("3. Open a Bluetooth Terminal app and send a message/character!");
+  Serial.println("\n--- ServoBot Motor Test Ready ---");
 }
 
 void loop() {
-  // Check if data is coming in from the phone via Bluetooth
   if (SerialBT.available()) {
     char incomingChar = SerialBT.read();
-    
-    // Print what we received to the VS Code Serial Monitor
-    Serial.print("Received from phone: ");
+    Serial.print("Command: ");
     Serial.println(incomingChar);
     
-    // Quick flash of the onboard LED for visual confirmation
+    // Flash LED on command receipt
     digitalWrite(ONBOARD_LED, HIGH);
-    delay(100); 
+
+    // Map Bluetooth characters to motor actions
+    switch (incomingChar) {
+      case 'F': moveForward(); break;
+      case 'B': moveBackward(); break;
+      case 'L': turnLeft(); break;
+      case 'R': turnRight(); break;
+      case 'S': stopMotors(); break;
+      default: stopMotors(); break; // Stop if unknown command
+    }
+    
+    delay(50); 
     digitalWrite(ONBOARD_LED, LOW);
   }
-  
-  delay(20); // Small delay for stability
+}
+
+// --- MOTOR MOVEMENT FUNCTIONS ---
+
+void moveForward() {
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, SPEED); 
+  analogWrite(ENB, SPEED);
+}
+
+void moveBackward() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+  analogWrite(ENA, SPEED);
+  analogWrite(ENB, SPEED);
+}
+
+void turnLeft() {
+  // Left motor goes backward, Right motor goes forward
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, TURN_SPEED);
+  analogWrite(ENB, TURN_SPEED);
+}
+
+void turnRight() {
+  // Left motor goes forward, Right motor goes backward
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+  analogWrite(ENA, TURN_SPEED);
+  analogWrite(ENB, TURN_SPEED);
+}
+
+void stopMotors() {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
 }
